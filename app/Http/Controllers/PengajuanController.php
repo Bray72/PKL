@@ -4,9 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Ajuan;
 use App\Models\Dokumen;
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use App\Models\User;
 
 class PengajuanController extends Controller
 {
@@ -66,6 +67,68 @@ class PengajuanController extends Controller
             'showForm',
             'users'
         ));
+    }
+
+    /**
+     * Cek kuota slot mingguan untuk tanggal assessment tertentu.
+     */
+    public function checkQuota(Request $request)
+    {
+        $dateStr = $request->input('date');
+        $excludeId = $request->input('exclude_id');
+
+        if (!$dateStr) {
+            return response()->json(['status' => 'empty']);
+        }
+
+        try {
+            Carbon::setLocale('id');
+            $date = Carbon::parse($dateStr);
+            $weekStart = $date->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
+            $weekEnd = $date->copy()->startOfWeek(Carbon::MONDAY)->addDays(4)->endOfDay(); // Senin - Jumat
+
+            // Kapasitas kuota per minggu sesuai standar AdminCalendarController
+            $maxQuota = 1;
+
+            $matchedAjuans = Ajuan::with('user')
+                ->where(function ($q) use ($weekStart, $weekEnd) {
+                    $q->whereBetween('tanggal_assessment', [$weekStart, $weekEnd])
+                      ->orWhere(function ($sub) use ($weekStart, $weekEnd) {
+                          $sub->whereNull('tanggal_assessment')
+                              ->whereBetween('tanggal_pengajuan', [$weekStart, $weekEnd]);
+                      });
+                })
+                ->when($excludeId, fn($q) => $q->where('id', '!=', $excludeId))
+                ->get();
+
+            $bookedCount = $matchedAjuans->count();
+            $remainingQuota = max(0, $maxQuota - $bookedCount);
+            $isFull = $bookedCount >= $maxQuota;
+
+            $apps = $matchedAjuans->map(function ($a) {
+                $opd = $a->nama_opd ?: ($a->user->opd ?? $a->user->name ?? '');
+                return $a->nama_aplikasi . ($opd ? " ({$opd})" : '');
+            })->values()->all();
+
+            return response()->json([
+                'status'          => 'success',
+                'date'            => $date->format('Y-m-d'),
+                'date_formatted'  => $date->translatedFormat('d F Y'),
+                'week_start'      => $weekStart->format('Y-m-d'),
+                'week_end'        => $weekEnd->format('Y-m-d'),
+                'week_label'      => $weekStart->translatedFormat('d M') . ' - ' . $weekEnd->translatedFormat('d M Y'),
+                'booked_count'    => $bookedCount,
+                'max_quota'       => $maxQuota,
+                'remaining_quota' => $remainingQuota,
+                'is_full'         => $isFull,
+                'booked_apps'     => $apps,
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => $e->getMessage(),
+            ], 400);
+        }
     }
 
     /**

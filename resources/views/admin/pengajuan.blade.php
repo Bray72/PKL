@@ -147,14 +147,15 @@
         text-transform: uppercase;
         letter-spacing: .05em;
     }
-    .pengajuan-table thead th { padding: 13px 16px; white-space: nowrap; }
+    .pengajuan-table thead th { padding: 13px 16px; white-space: nowrap; text-align: center; }
     .pengajuan-table tbody tr {
         border-bottom: 1px solid #f1f5f9;
         transition: background .12s;
     }
     .pengajuan-table tbody tr:last-child { border-bottom: none; }
     .pengajuan-table tbody tr:hover { background: #f8fafc; }
-    .pengajuan-table td { padding: 13px 16px; color: #334155; vertical-align: middle; }
+    .pengajuan-table td { padding: 13px 16px; color: #334155; vertical-align: middle; text-align: center; }
+    .pengajuan-table tbody tr.ajuan-row td:nth-child(4) { text-align: left; }
 
     .pengajuan-table tbody tr.ajuan-row { cursor: pointer; }
     .ajuan-detail { display:none; background:#fbfdff; border-bottom:1px solid #e2e8f0; }
@@ -526,15 +527,18 @@
                               required>{{ old('tujuan_assessment') }}</textarea>
                 </div>
 
-                {{-- Tanggal Assessment (opsional, bisa diisi admin nanti) --}}
+                {{-- Tanggal Assessment --}}
                 <div class="form-group">
-                    <label class="form-label" for="tanggal_assessment">Tanggal Assessment (opsional)</label>
+                    <label class="form-label" for="tanggal_assessment">Tanggal Assessment</label>
                     <input type="date"
                            id="tanggal_assessment"
                            name="tanggal_assessment"
                            class="form-control"
                            value="{{ old('tanggal_assessment') }}">
-                    <span style="font-size:11px; color:#94a3b8;">Bisa diisi oleh admin ITSA setelah verifikasi</span>
+                    <span style="font-size:11px; color:#94a3b8;" id="tanggal_assessment_help">Bisa diisi oleh admin ITSA setelah verifikasi</span>
+
+                    {{-- Container Notifikasi Kuota Slot Assessment --}}
+                    <div id="quotaFeedback" style="display:none; margin-top:8px; border-radius:10px; padding:10px 12px; font-size:12px; line-height:1.45;"></div>
                 </div>
 
                 {{-- Catatan --}}
@@ -653,6 +657,7 @@
                         <th>ID</th>
                         <th>OPD</th>
                         <th>Nama Aplikasi/Sistem</th>
+                        <th>Created By</th>
                         <th>Tanggal Masuk Pengajuan</th>
                         <th>Jumlah Temuan</th>
                         <th>Status</th>
@@ -677,6 +682,11 @@
                         {{-- Aplikasi --}}
                         <td>
                             <span class="app-name">{{ $ajuan->nama_aplikasi }}</span>
+                        </td>
+
+                        {{-- Created By --}}
+                        <td>
+                            <span>{{ $ajuan->user->name ?? '-' }}</span>
                         </td>
 
                         {{-- Tanggal Pengajuan --}}
@@ -718,7 +728,7 @@
                         <td style="text-align:center; color:#8da1bd; font-size:18px;">⌄</td>
                     </tr>
                     <tr id="detail-{{ $ajuan->id }}" class="ajuan-detail">
-                        <td colspan="7">
+                        <td colspan="8">
                             <div class="detail-grid">
                                 {{-- Kolom 1: Informasi Aplikasi --}}
                                 <div class="detail-card">
@@ -732,27 +742,6 @@
                                     <div class="detail-value">{{ $ajuan->nama_aplikasi }}</div>
                                     <span class="detail-label">Tujuan Assessment</span>
                                     <p class="detail-copy">{{ $ajuan->tujuan_assessment ?: 'Belum dicantumkan.' }}</p>
-                                    @php
-                                        $dokumenPengajuan = $ajuan->dokumens->whereNull('temuan_id');
-                                    @endphp
-                                    @if($dokumenPengajuan->isNotEmpty())
-                                        <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
-                                            <span class="detail-label" style="margin-bottom:8px;">Dokumen Pendukung:</span>
-                                            <div style="display:flex; flex-direction:column; gap:8px;">
-                                                @foreach($dokumenPengajuan as $doc)
-                                                    <a href="{{ route('dokumen.download', $doc) }}" target="_blank" rel="noopener" class="doc-link-card">
-                                                        <div style="display:flex; align-items:center; gap:8px; min-width:0;">
-                                                            <svg width="16" height="16" fill="none" stroke="#2563eb" viewBox="0 0 24 24" style="flex-shrink:0;">
-                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                                                            </svg>
-                                                            <span class="doc-link-title" title="{{ $doc->nama_file }}">{{ $doc->nama_file }}</span>
-                                                        </div>
-                                                        <span class="doc-link-badge">Unduh</span>
-                                                    </a>
-                                                @endforeach
-                                            </div>
-                                        </div>
-                                    @endif
                                 </div>
 
                                 {{-- Kolom 2: Profil, Catatan & Dokumen --}}
@@ -778,6 +767,28 @@
                                     @if($ajuan->tanggal_assessment)
                                         <div style="font-size:12px; color:#475569; margin-top:8px; padding:6px 10px; background:#f1f5f9; border-radius:6px; display:inline-block;">
                                             Tanggal Assessment: <strong style="color:#0f172a;">{{ $ajuan->tanggal_assessment->format('d M Y') }}</strong>
+                                        </div>
+                                    @endif
+
+                                    @php
+                                        $dokumenPengajuan = $ajuan->dokumens->whereNull('temuan_id');
+                                    @endphp
+                                    @if($dokumenPengajuan->isNotEmpty())
+                                        <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
+                                            <span class="detail-label" style="margin-bottom:8px;">Dokumen Pendukung:</span>
+                                            <div style="display:flex; flex-direction:column; gap:8px;">
+                                                @foreach($dokumenPengajuan as $doc)
+                                                    <a href="{{ route('dokumen.download', $doc) }}" target="_blank" rel="noopener" class="doc-link-card">
+                                                        <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                                                            <svg width="16" height="16" fill="none" stroke="#2563eb" viewBox="0 0 24 24" style="flex-shrink:0;">
+                                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                                                            </svg>
+                                                            <span class="doc-link-title" title="{{ $doc->nama_file }}">{{ $doc->nama_file }}</span>
+                                                        </div>
+                                                        <span class="doc-link-badge">Unduh</span>
+                                                    </a>
+                                                @endforeach
+                                            </div>
                                         </div>
                                     @endif
                                 </div>
@@ -962,5 +973,86 @@
         });
         row.querySelectorAll('a, button, form').forEach(el => el.addEventListener('click', event => event.stopPropagation()));
     });
+
+    // Pengecekan otomatis kuota slot assessment mingguan
+    const tanggalAssessmentInput = document.getElementById('tanggal_assessment');
+    const quotaFeedback = document.getElementById('quotaFeedback');
+
+    function checkAssessmentQuota(dateVal) {
+        if (!dateVal) {
+            quotaFeedback.style.display = 'none';
+            quotaFeedback.innerHTML = '';
+            return;
+        }
+
+        quotaFeedback.style.display = 'block';
+        quotaFeedback.style.background = '#f8fafc';
+        quotaFeedback.style.border = '1px solid #e2e8f0';
+        quotaFeedback.style.color = '#64748b';
+        quotaFeedback.innerHTML = '<span style="display:inline-flex; align-items:center; gap:6px;">Memeriksa ketersediaan kuota slot mingguan...</span>';
+
+        fetch(`{{ route('admin.pengajuan.check-quota') }}?date=${encodeURIComponent(dateVal)}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.status !== 'success') {
+                    quotaFeedback.style.display = 'none';
+                    return;
+                }
+
+                if (data.is_full) {
+                    let appList = '';
+                    if (data.booked_apps && data.booked_apps.length > 0) {
+                        appList = `<div style="margin-top:4px; font-size:11px; opacity:0.9;">Aplikasi terdaftar: <strong>${data.booked_apps.join(', ')}</strong></div>`;
+                    }
+                    quotaFeedback.style.display = 'block';
+                    quotaFeedback.style.background = '#fef2f2';
+                    quotaFeedback.style.border = '1.5px solid #fca5a5';
+                    quotaFeedback.style.color = '#991b1b';
+                    quotaFeedback.innerHTML = `
+                        <div style="display:flex; align-items:flex-start; gap:8px;">
+                            <span style="font-size:15px; line-height:1;">⚠️</span>
+                            <div>
+                                <div style="font-weight:700;">Minggu ini KUOTA SUDAH PENUH!</div>
+                                <div style="font-size:11.5px; margin-top:2px;">
+                                    Periode: <strong>${data.week_label}</strong> (${data.booked_count} dari ${data.max_quota} kuota terisi).
+                                </div>
+                                ${appList}
+                                <div style="font-size:11px; margin-top:5px; color:#b91c1c;">
+                                    *Silakan pilih tanggal di minggu lain jika ingin menghindari antrean slot assessment yang bentrok.
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    quotaFeedback.style.display = 'block';
+                    quotaFeedback.style.background = '#f0fdf4';
+                    quotaFeedback.style.border = '1.5px solid #86efac';
+                    quotaFeedback.style.color = '#166534';
+                    quotaFeedback.innerHTML = `
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span style="font-size:14px; line-height:1;">✅</span>
+                            <div>
+                                <span style="font-weight:700;">Slot Kuota Tersedia:</span> 
+                                Minggu <strong>${data.week_label}</strong> masih memiliki sisa <strong>${data.remaining_quota}</strong> slot assessment.
+                            </div>
+                        </div>
+                    `;
+                }
+            })
+            .catch(() => {
+                quotaFeedback.style.display = 'none';
+            });
+    }
+
+    if (tanggalAssessmentInput) {
+        tanggalAssessmentInput.addEventListener('change', function () {
+            checkAssessmentQuota(this.value);
+        });
+
+        // Trigger saat awal jika sudah terisi (misal setelah redirect validation error)
+        if (tanggalAssessmentInput.value) {
+            checkAssessmentQuota(tanggalAssessmentInput.value);
+        }
+    }
 </script>
 @endpush

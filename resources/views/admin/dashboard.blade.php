@@ -384,7 +384,7 @@
                                     <td class="py-3.5 px-4">
 
                                         <div class="font-bold text-slate-800">
-                                            {{ $ajuan->user->opd ?? ($ajuan->user->name ?? '-') }}
+                                            {{ $ajuan->nama_opd ?? ($ajuan->user->opd ?? ($ajuan->user->name ?? '-')) }}
                                         </div>
 
                                         <div

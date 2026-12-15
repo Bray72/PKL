@@ -64,7 +64,7 @@ class TemuanController extends Controller
         // Pastikan admin hanya bisa membuat temuan pada ajuan yang dia miliki hak aksesnya
         if ((int) $admin->role_id !== 1) {
             $isAjuanVisible = Ajuan::where('id', $validated['ajuan_id'])
-                ->where('created_by', $admin->id)
+                ->visibleToAdmin($admin)
                 ->exists();
 
             if (!$isAjuanVisible) {
@@ -159,7 +159,7 @@ class TemuanController extends Controller
         // Pastikan ajuan baru yang dipilih juga merupakan ajuan milik admin jika bukan superadmin
         if ((int) $admin->role_id !== 1) {
             $isAjuanVisible = Ajuan::where('id', $validated['ajuan_id'])
-                ->where('created_by', $admin->id)
+                ->visibleToAdmin($admin)
                 ->exists();
 
             if (!$isAjuanVisible) {

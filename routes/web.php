@@ -62,6 +62,9 @@ Route::middleware(['auth', 'role:1,2,3'])->group(function () {
         ->name('admin.calendar');
 
     // Pengajuan ITSA
+    Route::get('/admin/pengajuan/check-quota', [PengajuanController::class, 'checkQuota'])
+        ->name('admin.pengajuan.check-quota');
+
     Route::get('/admin/pengajuan', [PengajuanController::class, 'index'])
         ->name('admin.pengajuan.index');
 

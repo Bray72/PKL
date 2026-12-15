@@ -20,6 +20,7 @@ class AdminDashboardController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('nama_aplikasi', 'like', "%{$search}%")
                     ->orWhere('nomor_ajuan', 'like', "%{$search}%")
+                    ->orWhere('nama_opd', 'like', "%{$search}%")
                     ->orWhereHas('user', fn($u) => $u->where('opd', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"));
             });
         }

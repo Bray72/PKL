@@ -208,16 +208,20 @@
                 {{-- TANGGAL ASSESSMENT --}}
                 <div class="form-group">
 
-                    <label class="form-label">
+                    <label class="form-label" for="edit_tanggal_assessment">
                         Tanggal Assessment
                     </label>
 
                     <input
                         type="date"
+                        id="edit_tanggal_assessment"
                         name="tanggal_assessment"
                         class="form-control"
-                        value="{{ old('tanggal_assessment', $ajuan->tanggal_assessment) }}"
+                        value="{{ old('tanggal_assessment', $ajuan->tanggal_assessment ? $ajuan->tanggal_assessment->format('Y-m-d') : '') }}"
                     >
+
+                    {{-- Container Notifikasi Kuota Slot Assessment --}}
+                    <div id="quotaFeedbackEdit" style="display:none; margin-top:8px; border-radius:10px; padding:10px 12px; font-size:12px; line-height:1.45;"></div>
 
                 </div>
 
@@ -357,3 +361,87 @@
 </div>
 
 @endsection
+
+@push('scripts')
+<script>
+    const editTanggalInput = document.getElementById('edit_tanggal_assessment');
+    const quotaFeedbackEdit = document.getElementById('quotaFeedbackEdit');
+    const currentAjuanId = {{ $ajuan->id }};
+
+    function checkAssessmentQuotaEdit(dateVal) {
+        if (!dateVal) {
+            quotaFeedbackEdit.style.display = 'none';
+            quotaFeedbackEdit.innerHTML = '';
+            return;
+        }
+
+        quotaFeedbackEdit.style.display = 'block';
+        quotaFeedbackEdit.style.background = '#f8fafc';
+        quotaFeedbackEdit.style.border = '1px solid #e2e8f0';
+        quotaFeedbackEdit.style.color = '#64748b';
+        quotaFeedbackEdit.innerHTML = '<span style="display:inline-flex; align-items:center; gap:6px;">Memeriksa ketersediaan kuota slot mingguan...</span>';
+
+        fetch(`{{ route('admin.pengajuan.check-quota') }}?date=${encodeURIComponent(dateVal)}&exclude_id=${currentAjuanId}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.status !== 'success') {
+                    quotaFeedbackEdit.style.display = 'none';
+                    return;
+                }
+
+                if (data.is_full) {
+                    let appList = '';
+                    if (data.booked_apps && data.booked_apps.length > 0) {
+                        appList = `<div style="margin-top:4px; font-size:11px; opacity:0.9;">Aplikasi terdaftar: <strong>${data.booked_apps.join(', ')}</strong></div>`;
+                    }
+                    quotaFeedbackEdit.style.display = 'block';
+                    quotaFeedbackEdit.style.background = '#fef2f2';
+                    quotaFeedbackEdit.style.border = '1.5px solid #fca5a5';
+                    quotaFeedbackEdit.style.color = '#991b1b';
+                    quotaFeedbackEdit.innerHTML = `
+                        <div style="display:flex; align-items:flex-start; gap:8px;">
+                            <span style="font-size:15px; line-height:1;">⚠️</span>
+                            <div>
+                                <div style="font-weight:700;">Minggu ini KUOTA SUDAH PENUH!</div>
+                                <div style="font-size:11.5px; margin-top:2px;">
+                                    Periode: <strong>${data.week_label}</strong> (${data.booked_count} dari ${data.max_quota} kuota terisi).
+                                </div>
+                                ${appList}
+                                <div style="font-size:11px; margin-top:5px; color:#b91c1c;">
+                                    *Silakan pilih tanggal di minggu lain jika ingin menghindari antrean slot assessment yang bentrok.
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    quotaFeedbackEdit.style.display = 'block';
+                    quotaFeedbackEdit.style.background = '#f0fdf4';
+                    quotaFeedbackEdit.style.border = '1.5px solid #86efac';
+                    quotaFeedbackEdit.style.color = '#166534';
+                    quotaFeedbackEdit.innerHTML = `
+                        <div style="display:flex; align-items:center; gap:8px;">
+                            <span style="font-size:14px; line-height:1;">✅</span>
+                            <div>
+                                <span style="font-weight:700;">Slot Kuota Tersedia:</span> 
+                                Minggu <strong>${data.week_label}</strong> masih memiliki sisa <strong>${data.remaining_quota}</strong> slot assessment.
+                            </div>
+                        </div>
+                    `;
+                }
+            })
+            .catch(() => {
+                quotaFeedbackEdit.style.display = 'none';
+            });
+    }
+
+    if (editTanggalInput) {
+        editTanggalInput.addEventListener('change', function () {
+            checkAssessmentQuotaEdit(this.value);
+        });
+
+        if (editTanggalInput.value) {
+            checkAssessmentQuotaEdit(editTanggalInput.value);
+        }
+    }
+</script>
+@endpush
